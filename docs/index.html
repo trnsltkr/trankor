@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDF Review</title>
+<style>
+:root{--bg:#F4F4F5;--card:#fff;--line:#E4E4E7;--text:#18181B;--muted:#63636B;--dark:#27272A;--ok:#166534;--okbg:#DCFCE7;--warn:#7A5A12;--warnbg:#FEF3C7;--err:#991B1B;--errbg:#FEE2E2}
+@media (prefers-color-scheme:dark){:root{--bg:#18181B;--card:#222226;--line:#3A3A40;--text:#F4F4F5;--muted:#A1A1AA;--dark:#E4E4E7;--ok:#86EFAC;--okbg:#14532D;--warn:#FDE68A;--warnbg:#422006;--err:#FCA5A5;--errbg:#450A0A}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:16px/1.5 Inter,system-ui,-apple-system,"Segoe UI",sans-serif}
+header{background:var(--card);border-bottom:1px solid var(--line)}
+.bar{max-width:880px;margin:0 auto;padding:0 20px;height:64px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px}
+.logo i{width:32px;height:32px;border-radius:8px;background:var(--dark);display:inline-block}
+main{max-width:880px;margin:0 auto;padding:32px 20px 64px;display:flex;flex-direction:column;gap:22px}
+h1{margin:0;text-align:center;font-size:28px;line-height:1.2;letter-spacing:-.02em}
+.sub{margin:6px 0 0;text-align:center;color:var(--muted)}
+button{font:inherit;cursor:pointer}
+.btn{height:44px;padding:0 22px;border:0;border-radius:10px;background:var(--dark);color:var(--bg);font-weight:600}
+.btn.ghost{background:transparent;color:var(--text);border:1px solid var(--line)}
+.btn.sm{height:38px;padding:0 16px;font-size:14px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.btn:focus-visible,.drop:focus-visible,input:focus-visible{outline:3px solid #2563EB;outline-offset:2px}
+.drop{background:var(--card);border:2px dashed #A1A1AA;border-radius:16px;padding:28px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:10px}
+.drop.over{border-color:#2563EB;background:rgba(37,99,235,.08)}
+.drop strong{font-size:18px}
+.hint{font-size:14px;color:var(--muted)}
+#list{display:flex;flex-direction:column;gap:10px}
+.job{display:flex;align-items:center;gap:14px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 18px;flex-wrap:wrap}
+.job .info{flex:1;min-width:180px}
+.job .name{font-weight:600;word-break:break-word}
+.job .meta{font-size:14px;color:var(--muted)}
+.bar2{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden}
+.bar2 span{display:block;height:100%;background:var(--dark);width:35%;animation:slide 1.4s ease-in-out infinite}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.chip{font-size:14px;font-weight:600;padding:5px 12px;border-radius:999px;background:var(--line);color:var(--text)}
+.chip.ok{background:var(--okbg);color:var(--ok)}.chip.warn{background:var(--warnbg);color:var(--warn)}.chip.err{background:var(--errbg);color:var(--err)}
+.empty{text-align:center;color:var(--muted);padding:12px}
+dialog{border:1px solid var(--line);border-radius:16px;padding:24px;max-width:460px;width:calc(100% - 32px);background:var(--card);color:var(--text)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+label{display:flex;flex-direction:column;gap:6px;font-weight:600;font-size:14px;margin-bottom:14px}
+input[type=text],input[type=password]{height:42px;border:1px solid var(--line);border-radius:8px;padding:0 12px;font:inherit;background:var(--bg);color:var(--text)}
+.row{display:flex;gap:10px;justify-content:flex-end;margin-top:6px}
+a{color:inherit}
+</style>
+</head>
+<body>
+<header><div class="bar">
+  <div class="logo"><i aria-hidden="true"></i>PDF Review</div>
+  <button class="btn ghost sm" id="openSettings" type="button">Настройки</button>
+</div></header>
+
+<main>
+  <div>
+    <h1>Вопросы к автору из PDF</h1>
+    <p class="sub">Загрузите PDF, дождитесь анализа и скачайте файл Word.</p>
+  </div>
+
+  <div class="drop" id="drop" tabindex="0" role="button" aria-label="Выбрать PDF-файлы">
+    <strong>Перетащите PDF сюда</strong>
+    <span class="hint">или</span>
+    <button class="btn" id="pick" type="button">Выбрать файлы</button>
+    <span class="hint">До 25 МБ на файл. Анализ занимает несколько минут.</span>
+    <input id="file" type="file" accept="application/pdf,.pdf" multiple hidden>
+  </div>
+
+  <div id="notice" class="job" style="display:none" role="status"></div>
+  <div id="list" aria-live="polite"></div>
+</main>
+
+<dialog id="dlg">
+  <form method="dialog" id="form">
+    <h2 style="margin:0 0 14px;font-size:20px">Настройки</h2>
+    <label>Репозиторий (владелец/имя)
+      <input type="text" id="repo" placeholder="trnsltkr/trankor" autocomplete="off">
+    </label>
+    <label>GitHub-токен (fine-grained)
+      <input type="password" id="token" placeholder="github_pat_..." autocomplete="off">
+    </label>
+    <p class="hint" style="margin:0 0 10px">Токен хранится только в этом браузере и отправляется только на api.github.com. Нужны права на этот репозиторий: Contents — Read and write, Actions — Read.</p>
+    <div class="row">
+      <button class="btn ghost sm" value="cancel" type="submit">Отмена</button>
+      <button class="btn sm" id="save" value="ok" type="submit">Сохранить</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function(){
+  var $=function(id){return document.getElementById(id)};
+  var LS={get:function(k){try{return localStorage.getItem(k)}catch(e){return null}},set:function(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+  var MAX=25*1024*1024, POLL=10000, TIMEOUT=45*60*1000;
+  var jobs=[]; try{jobs=JSON.parse(LS.get('jobs')||'[]')}catch(e){jobs=[]}
+  var timers={};
+
+  function cfg(){return {repo:(LS.get('repo')||'trnsltkr/trankor').trim(),token:(LS.get('token')||'').trim()}}
+  function api(path,opts){
+    var c=cfg(); opts=opts||{}; opts.headers=Object.assign({'Authorization':'Bearer '+c.token,'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},opts.headers||{});
+    return fetch('https://api.github.com/repos/'+c.repo+path,opts);
+  }
+  function enc(p){return p.split('/').map(encodeURIComponent).join('/')}
+  function save(){LS.set('jobs',JSON.stringify(jobs.slice(-30)))}
+  function stemOf(n){return n.replace(/\.pdf$/i,'')}
+  function notice(t){var n=$('notice'); if(!t){n.style.display='none';return} n.style.display='flex'; n.textContent=t}
+  function b64(file){return new Promise(function(res,rej){var r=new FileReader();r.onload=function(){res(String(r.result).split(',')[1])};r.onerror=rej;r.readAsDataURL(file)})}
+
+  function render(){
+    var box=$('list'); box.textContent='';
+    if(!jobs.length){var e=document.createElement('div');e.className='empty';e.textContent='Загруженных файлов пока нет.';box.appendChild(e);return}
+    jobs.slice().reverse().forEach(function(j){
+      var row=document.createElement('div');row.className='job';
+      var info=document.createElement('div');info.className='info';
+      var nm=document.createElement('div');nm.className='name';nm.textContent=j.name;info.appendChild(nm);
+      var meta=document.createElement('div');meta.className='meta';
+      meta.textContent=j.status==='done'?'Готово':j.status==='error'?(j.error||'Ошибка'):j.status==='uploading'?'Загрузка в репозиторий…':'GitHub Actions анализирует документ…';
+      info.appendChild(meta);
+      if(j.status==='uploading'||j.status==='running'){var b=document.createElement('div');b.className='bar2';b.appendChild(document.createElement('span'));info.appendChild(b)}
+      row.appendChild(info);
+      var chip=document.createElement('span');chip.className='chip '+(j.status==='done'?'ok':j.status==='error'?'err':'warn');
+      chip.textContent=j.status==='done'?'Готово':j.status==='error'?'Ошибка':j.status==='uploading'?'Загрузка':'Анализ';row.appendChild(chip);
+      if(j.status==='done'){var d=document.createElement('button');d.className='btn sm';d.type='button';d.textContent='Скачать .docx';d.onclick=function(){download(j)};row.appendChild(d)}
+      if(j.status==='error'){var r=document.createElement('button');r.className='btn ghost sm';r.type='button';r.textContent='Убрать';r.onclick=function(){jobs=jobs.filter(function(x){return x!==j});save();render()};row.appendChild(r)}
+      box.appendChild(row);
+    });
+  }
+
+  async function upload(file){
+    var c=cfg();
+    if(!c.token){notice('Сначала укажите токен в настройках.');$('dlg').showModal();return}
+    if(!/\.pdf$/i.test(file.name)){notice('Файл «'+file.name+'» не PDF.');return}
+    if(file.size>MAX){notice('Файл «'+file.name+'» больше 25 МБ.');return}
+    notice('');
+    var j={name:file.name,stem:stemOf(file.name),status:'uploading',t:Date.now()};
+    jobs.push(j);save();render();
+    try{
+      var content=await b64(file), path='inbox/'+file.name, body={message:'Upload '+file.name,content:content};
+      var ex=await api('/contents/'+enc(path)); if(ex.ok){body.sha=(await ex.json()).sha}
+      var r=await api('/contents/'+enc(path),{method:'PUT',body:JSON.stringify(body)});
+      if(!r.ok){var m=await r.text();throw new Error(r.status===401||r.status===403||r.status===404?'Нет доступа: проверьте токен и репозиторий ('+r.status+')':'Ошибка загрузки '+r.status+': '+m.slice(0,120))}
+      j.status='running';j.t=Date.now();save();render();poll(j);
+    }catch(e){j.status='error';j.error=String(e.message||e);save();render()}
+  }
+
+  async function docxExists(j){
+    var r=await api('/contents/'+enc('outputs/'+j.stem+'.docx'));
+    return r.ok;
+  }
+  async function lastRunFailed(j){
+    try{
+      var r=await api('/actions/runs?per_page=5'); if(!r.ok)return null;
+      var d=await r.json(), since=j.t-60000;
+      var run=(d.workflow_runs||[]).filter(function(x){return new Date(x.created_at).getTime()>=since})[0];
+      if(run&&run.status==='completed'&&run.conclusion&&run.conclusion!=='success')return run.html_url;
+    }catch(e){}
+    return null;
+  }
+  function poll(j){
+    clearTimeout(timers[j.t]);
+    timers[j.t]=setTimeout(async function(){
+      if(j.status!=='running')return;
+      try{
+        if(await docxExists(j)){j.status='done';save();render();return}
+        var failed=await lastRunFailed(j);
+        if(failed){j.status='error';j.error='Запуск завершился ошибкой. Журнал: '+failed;save();render();return}
+        if(Date.now()-j.t>TIMEOUT){j.status='error';j.error='Не дождались результата за 45 минут. Проверьте вкладку Actions.';save();render();return}
+      }catch(e){}
+      poll(j);
+    },POLL);
+  }
+  async function download(j){
+    try{
+      var r=await api('/contents/'+enc('outputs/'+j.stem+'.docx'),{headers:{'Accept':'application/vnd.github.raw+json'}});
+      if(!r.ok)throw new Error(r.status);
+      var blob=await r.blob(), a=document.createElement('a');
+      a.href=URL.createObjectURL(blob);a.download=j.stem+'.docx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href)},5000);
+    }catch(e){notice('Не удалось скачать файл: '+e.message)}
+  }
+
+  function handle(files){Array.prototype.forEach.call(files,function(f){upload(f)})}
+  $('pick').onclick=function(){$('file').click()};
+  $('file').onchange=function(e){handle(e.target.files);e.target.value=''};
+  var dz=$('drop');
+  dz.onkeydown=function(e){if(e.key==='Enter'||e.key===' '){e.preventDefault();$('file').click()}};
+  ['dragenter','dragover'].forEach(function(t){dz.addEventListener(t,function(e){e.preventDefault();dz.classList.add('over')})});
+  ['dragleave','drop'].forEach(function(t){dz.addEventListener(t,function(e){e.preventDefault();dz.classList.remove('over')})});
+  dz.addEventListener('drop',function(e){handle(e.dataTransfer.files)});
+
+  $('openSettings').onclick=function(){$('repo').value=cfg().repo;$('token').value=cfg().token;$('dlg').showModal()};
+  $('form').addEventListener('submit',function(e){
+    if(e.submitter&&e.submitter.value==='ok'){var r=$('repo').value.trim();if(!/^[\w.-]+\/[\w.-]+$/.test(r)){e.preventDefault();$('repo').focus();return}LS.set('repo',r);LS.set('token',$('token').value.trim());notice('')}
+  });
+
+  render();
+  jobs.forEach(function(j){if(j.status==='running')poll(j);if(j.status==='uploading'){j.status='error';j.error='Загрузка прервана. Загрузите файл снова.'}});
+  save();render();
+  if(!cfg().token)notice('Укажите репозиторий и токен в настройках, чтобы начать.');
+})();
+</script>
+</body>
+</html>
